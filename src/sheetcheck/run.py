@@ -41,6 +41,7 @@ PRODUCTS = {
     'claude-code+opus-5.5': dict(vendor='claude', model='claude-opus-5-5', effort='xhigh'),
     'claude-code+opus-5': dict(vendor='claude', model='claude-opus-5', effort='xhigh'),
     'claude-code+fable-5.1': dict(vendor='claude', model='claude-fable-5-1', effort='xhigh'),
+    'claude-code+fable-5.2': dict(vendor='claude', model='claude-fable-5-2', effort='xhigh'),
     'codex-cli+gpt-6-luna': dict(vendor='codex', model='gpt-6-luna', effort='max'),
     'codex-cli+gpt-5.6-sol': dict(vendor='codex', model='gpt-5.6-sol', effort='max'),
     'codex-cli+gpt-6.1-sol': dict(vendor='codex', model='gpt-6.1-sol', effort='max'),
