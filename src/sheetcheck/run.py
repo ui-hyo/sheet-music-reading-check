@@ -47,7 +47,9 @@ PRODUCTS = {
     'codex-cli+gpt-6.1-sol': dict(vendor='codex', model='gpt-6.1-sol', effort='max'),
     'codex-cli+gpt-6-astra': dict(vendor='codex', model='gpt-6-astra', effort='max'),
     # These two go through a local wrapper script: WRAPPER PROMPT_FILE OUTPUT_FILE [...].
-    'antigravity+gemini-3.8-flash': dict(vendor='gemini', model='Gemini 3.8 Flash (High)', effort=None),
+    'antigravity+gemini-4-hydrogen': dict(vendor='gemini', model='Gemini 4 Hydrogen (High)', effort=None),
+    # Keep an explicit historical selection for reproducing published results.
+    'antigravity+gemini-3.8-flash': dict(vendor='gemini', model='Gemini 3.8 Flash (High)', effort=None, historical=True),
     'grok-cli+grok-4.7': dict(vendor='grok', model='grok-4.7', effort='xhigh'),
 }
 WRAPPER_ENV = {'gemini': 'SHEETCHECK_GEMINI_WRAPPER', 'grok': 'SHEETCHECK_GROK_WRAPPER'}
@@ -148,15 +150,29 @@ def _codex(job, d, prompt, timeout, env):
 
 
 def _wrapper(job, d, prompt, timeout, env):
-    vendor = PRODUCTS[job['product']]['vendor']
+    product = PRODUCTS[job['product']]
+    vendor = product['vendor']
     wrapper = os.environ.get(WRAPPER_ENV[vendor])
     if not wrapper:
         return dict(reading='', ok=False, tool_calls=None, reported_models=[], stderr=f'{WRAPPER_ENV[vendor]} is not set')
     out_file = d / 'answer.md'
     cmd = [wrapper, str(d / 'prompt.txt'), str(out_file)] + (['policy:primary'] if vendor == 'grok' else [])
     env = dict(env, ANTIGRAVITY_WORKDIR=str(d))
+    if vendor == 'gemini':
+        env['ANTIGRAVITY_MODEL'] = product['model']
     code, out, err = _run(cmd, d, None, timeout, env)
-    return dict(reading=out_file.read_text() if out_file.exists() else '', ok=code == 0, tool_calls=None, reported_models=[], stderr=err)
+    reported_models = []
+    if vendor == 'gemini':
+        status = out_file.with_suffix('.status.txt')
+        if status.exists():
+            selected = next((line.partition(':')[2].strip() for line in status.read_text().splitlines()
+                             if line.startswith('cli_selected_model_label:')), '')
+            if selected:
+                reported_models = [selected]
+                if selected != product['model']:
+                    code = 1
+                    err += f'\nModel selection mismatch: requested {product["model"]}, selected {selected}\n'
+    return dict(reading=out_file.read_text() if out_file.exists() else '', ok=code == 0, tool_calls=None, reported_models=reported_models, stderr=err)
 
 
 ADAPTER = {'claude': _claude, 'codex': _codex, 'gemini': _wrapper, 'grok': _wrapper}
@@ -243,7 +259,7 @@ def main(argv=None):
         return report(ROOT / 'results' / args.batch, all_answers())
     if not args.pages:
         ap.error('--pages is required unless --report-only is given')
-    products = list(PRODUCTS) if args.products == 'all' else args.products.split(',')
+    products = [name for name, product in PRODUCTS.items() if not product.get('historical')] if args.products == 'all' else args.products.split(',')
     unknown = [p for p in products if p not in PRODUCTS]
     if unknown:
         sys.exit(f'unknown products: {unknown}')

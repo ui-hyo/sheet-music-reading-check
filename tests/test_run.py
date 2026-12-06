@@ -3,8 +3,36 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from sheetcheck.run import PRODUCTS, Hidden, build_prompt, rule_check
+from sheetcheck.run import PRODUCTS, Hidden, _wrapper, build_prompt, rule_check
+
+
+class WrapperModelTest(unittest.TestCase):
+    def test_gemini_product_pins_model_despite_inherited_override(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wrapper = root / 'wrapper.py'
+            wrapper.write_text('#!/usr/bin/env python3\nimport os, sys\nfrom pathlib import Path\n'
+                               'out = Path(sys.argv[2])\nout.write_text("reading")\n'
+                               'out.with_suffix(".status.txt").write_text("cli_selected_model_label: " + '
+                               'os.environ.get("FAKE_SELECTED_MODEL", os.environ["ANTIGRAVITY_MODEL"]) + "\\n")\n')
+            wrapper.chmod(0o755)
+            with patch.dict(os.environ, {'SHEETCHECK_GEMINI_WRAPPER': str(wrapper)}):
+                for name, product in PRODUCTS.items():
+                    if product['vendor'] != 'gemini':
+                        continue
+                    with self.subTest(product=name):
+                        directory = root / name
+                        directory.mkdir()
+                        env = dict(os.environ, ANTIGRAVITY_MODEL='inherited wrong model', GEMINI_MODEL='legacy wrong model')
+                        result = _wrapper({'product': name}, directory, '', 10, env)
+                        self.assertTrue(result['ok'])
+                        self.assertEqual(result['reported_models'], [product['model']])
+                        result = _wrapper({'product': name}, directory, '', 10,
+                                          dict(env, FAKE_SELECTED_MODEL='wrong selected model'))
+                        self.assertFalse(result['ok'])
+                        self.assertIn('Model selection mismatch', result['stderr'])
 
 
 class RuleCheckTest(unittest.TestCase):
