@@ -47,8 +47,10 @@ PRODUCTS = {
     'codex-cli+gpt-6.1-sol': dict(vendor='codex', model='gpt-6.1-sol', effort='max'),
     'codex-cli+gpt-6-astra': dict(vendor='codex', model='gpt-6-astra', effort='max'),
     # These two go through a local wrapper script: WRAPPER PROMPT_FILE OUTPUT_FILE [...].
-    'antigravity+gemini-4-hydrogen': dict(vendor='gemini', model='Gemini 4 Hydrogen (High)', effort=None),
-    # Keep an explicit historical selection for reproducing published results.
+    'antigravity+gemini-helium': dict(vendor='gemini', model='Gemini Helium (High)', effort=None),
+    # Historical products stay selectable by name but are left out of `--products all`.
+    # agy 1.6.1 dropped the "4" from this label; older versions need 'Gemini 4 Hydrogen (High)'.
+    'antigravity+gemini-4-hydrogen': dict(vendor='gemini', model='Gemini Hydrogen (High)', effort=None, historical=True),
     'antigravity+gemini-3.8-flash': dict(vendor='gemini', model='Gemini 3.8 Flash (High)', effort=None, historical=True),
     'grok-cli+grok-4.7': dict(vendor='grok', model='grok-4.7', effort='xhigh'),
 }
